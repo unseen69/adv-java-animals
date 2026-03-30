@@ -74,7 +74,6 @@ public class ObjectCreator {
         }
     }
 
-
     private boolean readBoolean(String prompt) {
         while (true) {
             try {

@@ -1,42 +1,44 @@
 # AGENTS.md
 
 ## Project Snapshot
-- Small Java OOP exercise in `src/us/mattgreen` with one executable entrypoint: `Main.main`.
-- Core abstraction is `Talkable` (`talk()` + `getName()`), used polymorphically in `ArrayList<Talkable>`.
-- Runtime behavior is print + file logging of each object's speech to `animals.txt`.
+- Java console app in `src/us/mattgreen` using package `us.mattgreen` for all source files.
+- Main use case: interactively create `Talkable` objects, print speech, persist to `animals.txt`, then read file back to console.
+- Primary entrypoint is `Main.main` in `src/us/mattgreen/Main.java`.
 
-## Architecture and Data Flow
-- `Main.java` wires app state through two static file helpers:
-  - `FileOutput outFile = new FileOutput("animals.txt")`
-  - `FileInput inFile = new FileInput("animals.txt")`
-- `printOut(Talkable p)` is the central output adapter:
+## Existing AI Instructions
+- Requested convention-file glob currently finds only `AGENTS.md` at project root.
+- No `.github/copilot-instructions.md`, `README.md`, or other AI rule files were found.
+
+## Runtime Flow (Cross-File)
+- `Main.main` builds `ArrayList<Talkable> zoo` and delegates user-driven object creation to `ObjectCreator`.
+- `ObjectCreator.addAnimal()` (`src/us/mattgreen/ObjectCreator.java`) prompts for `dog|cat|teacher` and constructs:
+  - `new Dog(friendly, name)`
+  - `new Cat(mousesKilled, name)`
+  - `new Teacher(age, name)`
+- `Main.printOut(Talkable)` is the shared output adapter:
   - console: `name says=speech`
   - file: `name | speech`
-- Model classes implementing `Talkable`:
-  - `Dog extends Pet`, `Cat extends Pet`, `Teacher extends Person`
-- Base classes split shared fields by concept:
-  - `Pet` stores `protected name`
-  - `Person` stores private `name` with getter/setter
+- After writing all entries, `Main` reopens `animals.txt` with `FileInput.fileReadLine()` and echoes every line.
 
-## Important Project Conventions
-- Package is always `us.mattgreen`; keep new classes in `src/us/mattgreen` unless reorganizing the whole app.
-- New zoo participants should implement `Talkable` so they plug into `Main` loop without changing loop logic.
-- Output format in file is currently strict `"<name> | <talk()>"`; preserve if downstream reading depends on it.
-- Existing style uses simple constructors + POJO getters/setters, minimal frameworks, and broad `Exception` catches in file helpers.
-- `animals.txt` is overwritten each run because `FileOutputStream(fileName)` is opened without append mode.
+## Core Types and Boundaries
+- `Talkable` (`talk()`, `getName()`) is the polymorphic contract used by the main loop.
+- `Dog`/`Cat` extend `Pet` (`protected name`), while `Teacher` extends `Person` (`private name` with getter/setter).
+- File I/O is intentionally thin wrappers:
+  - `FileOutput` writes lines and truncates file each run (`new FileOutputStream(fileName)` without append).
+  - `FileInput` supports whole-file print (`fileRead`) and line-by-line reads (`fileReadLine`).
 
-## Build / Run Workflow (Observed)
-- No build tool wrapper (`pom.xml`/`build.gradle`) is present; project is run from IDE or manual `javac/java` commands.
-- IntelliJ metadata exists (`adv-java-animals.iml`, `.idea/`), so IDE run config is likely the default workflow.
-- In this environment, `javac` is not installed on PATH, so terminal compile/run could not be verified.
+## Project-Specific Conventions
+- Prefer simple POJO-style constructors/getters and direct `System.out.print*` prompting.
+- Input validation pattern is loop-until-valid (`readInt`, `readBoolean`) with friendly retry messages.
+- Keep persisted line format exact: ``<name> | <talk()>`` in `animals.txt`.
+- Error handling in file wrappers uses broad catches and console messages; preserve tone/shape unless refactoring both wrappers.
 
-## Known Behavior Quirks to Respect
-- `Main` reads file content twice via two input objects (`inFile.fileRead()` then a second `FileInput` loop); this duplicates console output.
-- `inFile.fileClose()` is called before second read; second read works because a new `FileInput` is opened.
-- `FileInput` error messages say `"File Write Error"` even on read paths; this is current behavior, not necessarily intentional.
+## Developer Workflow (Observed)
+- IntelliJ-first project (`adv-java-animals.iml`, `.idea/`); no Maven/Gradle wrapper is present.
+- If running from terminal, compile/run manually from project root with standard Java tooling.
 
 ## Safe Extension Points
-- To add a new speaking type, follow `Dog`/`Cat`/`Teacher`: constructor + state + `talk()` + optional `toString()`.
-- Register new instances only in the replacement block in `Main.main` (`// Lines to Replace Begin Here`).
-- If modifying file I/O, update both `FileOutput` and `FileInput` together and verify `animals.txt` round-trip behavior.
+- Add new participant types by implementing `Talkable` (directly or via `Pet`/`Person`), then register in `ObjectCreator.addAnimal()` switch.
+- Keep `Main` loop generic over `Talkable`; avoid type checks/casts in output path.
+- If changing output format or storage location, update both write path (`Main.printOut`/`FileOutput`) and readback path (`FileInput` + `Main`).
 
